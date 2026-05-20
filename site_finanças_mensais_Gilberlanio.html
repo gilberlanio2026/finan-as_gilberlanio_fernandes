@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanceBI - Registro de Finanças Avançado (Supabase)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        /* ==========================================================================
+           1. VARIÁVEIS DE DESIGN & RESET (CSS)
+           ========================================================================== */
+        :root {
+            --bg-principal: #0d0e12;
+            --bg-card: rgba(22, 25, 35, 0.65);
+            --bg-sidebar: rgba(15, 17, 26, 0.8);
+            --borda-glass: rgba(255, 255, 255, 0.05);
+            --roxo-neon: #9d4edd;
+            --roxo-glow: rgba(157, 78, 221, 0.4);
+            --verde-esmeralda: #00f5d4;
+            --verde-glow: rgba(0, 245, 212, 0.3);
+            --vermelho-saida: #ff5a5f;
+            --texto-principal: #f8f9fa;
+            --texto-secundario: #adb5bd;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-principal);
+            color: var(--texto-principal);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 80% 20%, rgba(157, 78, 221, 0.08) 0%, transparent 40%),
+                        radial-gradient(circle at 20% 80%, rgba(0, 245, 212, 0.05) 0%, transparent 40%);
+            z-index: -1;
+        }
+
+        /* ==========================================================================
+           2. ESTRUTURA LATERAL (SIDEBAR - SISTEMA DE PASTAS)
+           ========================================================================== */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid var(--borda-glass);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--texto-principal);
+        }
+
+        .logo i {
+            color: var(--roxo-neon);
+            text-shadow: 0 0 10px var(--roxo-glow);
+        }
+
+        .logo span {
+            color: var(--verde-esmeralda);
+        }
+
+        .pasta-mae {
+            margin-bottom: 15px;
+        }
+
+        .pasta-titulo {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--texto-principal);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 15px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .pasta-titulo:hover {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--roxo-neon);
+        }
+
+        .pasta-titulo div {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pasta-titulo i.fa-chevron-down {
+            font-size: 0.8rem;
+            transition: transform 0.3s ease;
+        }
+
+        .pasta-mae.aberta .pasta-titulo i.fa-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        .subpastas {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s cubic-bezier(0, 1, 0, 1);
+            padding-left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .pasta-mae.aberta .subpastas {
+            max-height: 1000px;
+            transition: max-height 0.3s cubic-bezier(1, 0, 1, 0);
+            margin-top: 5px;
+        }
+
+        .item-subpasta {
+            padding: 10px 15px;
+            font-size: 0.88rem;
+            color: var(--texto-secundario);
+            cursor: pointer;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+        }
+
+        .item-subpasta:hover, .item-subpasta.ativo {
+            color: var(--texto-principal);
+            background: rgba(157, 78, 221, 0.15);
+            box-shadow: inset 0 0 8px rgba(157, 78, 221, 0.2);
+            border-left: 3px solid var(--roxo-neon);
+        }
+
+        .add-categoria-btn {
+            padding: 8px 15px;
+            font-size: 0.82rem;
+            color: var(--verde-esmeralda);
+            background: transparent;
+            border: 1px dashed rgba(0, 245, 212, 0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.2s ease;
+        }
+
+        .add-categoria-btn:hover {
+            background: rgba(0, 245, 212, 0.1);
+            box-shadow: 0 0 10px var(--verde-glow);
+        }
+
+        /* ==========================================================================
+           3. CONTEÚDO PRINCIPAL & PAINEL (DASHBOARD)
+           ========================================================================== */
+        .main-container {
+            flex: 1;
+            padding: 30px;
+            height: 100vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .header-dashboard {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--borda-glass);
+            padding-bottom: 15px;
+        }
+
+        .filtro-atual {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filtro-atual span {
+            color: var(--roxo-neon);
+            font-size: 0.9rem;
+            background: rgba(157, 78, 221, 0.1);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(157, 78, 221, 0.3);
+        }
+
+        .cards-kpi {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--borda-glass);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .card.card-entradas:hover { box-shadow: 0 8px 20px rgba(0, 245, 212, 0.1); }
+        .card.card-saidas:hover { box-shadow: 0 8px 20px rgba(255, 90, 95, 0.1); }
+        .card.card-saldo:hover { box-shadow: 0 8px 20px rgba(157, 78, 221, 0.1); }
+
+        .card-info p {
+            font-size: 0.85rem;
+            color: var(--texto-secundario);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-info h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .card-icone {
+            width: 45px;
+            height: 45px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .card-entradas .card-icone { background: rgba(0, 245, 212, 0.1); color: var(--verde-esmeralda); }
+        .card-saidas .card-icone { background: rgba(255, 90, 95, 0.1); color: var(--vermelho-saida); }
+        .card-saldo .card-icone { background: rgba(157, 78, 221, 0.1); color: var(--roxo-neon); }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 25px;
+            align-items: start;
+        }
+
+        .painel-lateral {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .secao-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--borda-glass);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .secao-card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--texto-principal);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 8px;
+        }
+
+        .bi-chart-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .chart-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .chart-row-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--texto-secundario);
+        }
+
+        .chart-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .chart-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            width: 0%; 
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fill-entrada { background: linear-gradient(90deg, var(--roxo-neon), var(--verde-esmeralda)); }
+        .fill-saida { background: linear-gradient(90deg, #6c757d, var(--vermelho-saida)); }
+
+        .form-grupo {
+            margin-bottom: 12px;
+        }
+
+        .form-grupo label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--texto-secundario);
+            margin-bottom: 5px;
+        }
+
+        .form-controle {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--borda-glass);
+            border-radius: 6px;
+            padding: 10px;
+            color: var(--texto-principal);
+            font-size: 0.88rem;
+            transition: border-color 0.2s;
+        }
+
+        .form-controle:focus {
+            outline: none;
+            border-color: var(--roxo-neon);
+            box-shadow: 0 0 8px var(--roxo-glow);
+        }
+
+        .btn-salvar {
+            width: 100%;
+            background: var(--roxo-neon);
+            color: var(--texto-principal);
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-salvar:hover {
+            box-shadow: 0 0 15px var(--roxo-glow);
+            filter: brightness(1.1);
+        }
+
+        .container-tabela {
+            max-height: 520px;
+            overflow-y: auto;
+        }
+
+        .tabela-financas {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .tabela-financas th {
+            padding: 12px 15px;
+            font-size: 0.82rem;
+            color: var(--texto-secundario);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--borda-glass);
+            position: sticky;
+            top: 0;
+            background: #151822;
+            z-index: 2;
+        }
+
+        .tabela-financas td {
+            padding: 14px 15px;
+            font-size: 0.88rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            color: var(--texto-principal);
+        }
+
+        .tabela-financas tr:hover td {
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .tag-categoria {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            border: 1px solid var(--borda-glass);
+        }
+
+        .val-entrada {
+            color: var(--verde-esmeralda) !important;
+            font-weight: 600;
+        }
+
+        .val-saida {
+            color: var(--vermelho-saida) !important;
+            font-weight: 600;
+        }
+
+        @keyframes fadeInRow {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animacao-surgir {
+            animation: fadeInRow 0.4s ease forwards;
+        }
+        
+        .sem-dados {
+            text-align: center;
+            padding: 30px !important;
+            color: var(--texto-secundario);
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo">
+            <i class="fa-solid fa-chart-pie"></i> Finance<span>BI</span>
+        </div>
+
+        <div class="pasta-mae aberta">
+            <button class="pasta-titulo" onclick="filtrarGeral()">
+                <div>
+                    <i class="fa-solid fa-database"></i>
+                    <span>Visão Geral</span>
+                </div>
+            </button>
+        </div>
+
+        <div class="pasta-mae" id="pasta-meses">
+            <button class="pasta-titulo" onclick="togglePasta(this)">
+                <div>
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Meses</span>
+                </div>
+                <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="subpastas" id="lista-meses"></div>
+        </div>
+
+        <div class="pasta-mae" id="pasta-categorias">
+            <button class="pasta-titulo" onclick="togglePasta(this)">
+                <div>
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Categorias</span>
+                </div>
+                <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="subpastas" id="lista-categorias"></div>
+        </div>
+    </aside>
+
+    <main class="main-container">
+        <header class="header-dashboard">
+            <div class="filtro-atual">
+                Painel Executivo <span id="label-filtro">Visão Geral</span>
+            </div>
+        </header>
+
+        <section class="cards-kpi">
+            <div class="card card-entradas">
+                <div class="card-info">
+                    <p>Entradas Totais</p>
+                    <h2 id="kpi-entradas">Carregando...</h2>
+                </div>
+                <div class="card-icone"><i class="fa-solid fa-arrow-trend-up"></i></div>
+            </div>
+            <div class="card card-saidas">
+                <div class="card-info">
+                    <p>Saídas Totais</p>
+                    <h2 id="kpi-saidas">Carregando...</h2>
+                </div>
+                <div class="card-icone"><i class="fa-solid fa-arrow-trend-down"></i></div>
+            </div>
+            <div class="card card-saldo">
+                <div class="card-info">
+                    <p>Balanço Líquido</p>
+                    <h2 id="kpi-saldo">Carregando...</h2>
+                </div>
+                <div class="card-icone"><i class="fa-solid fa-wallet"></i></div>
+            </div>
+        </section>
+
+        <div class="dashboard-grid">
+            <div class="painel-lateral">
+                <section class="secao-card">
+                    <h3><i class="fa-solid fa-circle-plus" style="color: var(--roxo-neon);"></i> Nova Transação</h3>
+                    <form id="form-transacao" onsubmit="salvarTransacao(event)">
+                        <div class="form-grupo">
+                            <label for="txt-nome">Descrição do Lançamento</label>
+                            <input type="text" id="txt-nome" class="form-controle" placeholder="Ex: Salário, Mercado..." required>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="num-valor">Valor (R$)</label>
+                            <input type="number" step="0.01" id="num-valor" class="form-controle" placeholder="0,00" required>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="sel-tipo">Tipo de Fluxo</label>
+                            <select id="sel-tipo" class="form-controle" required>
+                                <option value="Entrada">Entrada (+)</option>
+                                <option value="Saída">Saída (-)</option>
+                            </select>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="sel-mes">Mês de Competência</label>
+                            <select id="sel-mes" class="form-controle" required></select>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="sel-categoria">Categoria Distribuída</label>
+                            <select id="sel-categoria" class="form-controle" required></select>
+                        </div>
+                        <button type="submit" class="btn-salvar" id="btn-submit-form">
+                            <i class="fa-solid fa-floppy-disk"></i> Registrar no Supabase
+                        </button>
+                    </form>
+                </section>
+
+                <section class="secao-card">
+                    <h3><i class="fa-solid fa-chart-bar" style="color: var(--verde-esmeralda);"></i> Distribuição Relativa</h3>
+                    <div class="bi-chart-container">
+                        <div class="chart-row">
+                            <div class="chart-row-info">
+                                <span>Volume de Entrada</span>
+                                <span id="pct-entrada">0%</span>
+                            </div>
+                            <div class="chart-bar-bg">
+                                <div id="barra-entrada" class="chart-bar-fill fill-entrada"></div>
+                            </div>
+                        </div>
+                        <div class="chart-row">
+                            <div class="chart-row-info">
+                                <span>Volume de Saída</span>
+                                <span id="pct-saida">0%</span>
+                            </div>
+                            <div class="chart-bar-bg">
+                                <div id="barra-saida" class="chart-bar-fill fill-saida"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <section class="secao-card">
+                <h3><i class="fa-solid fa-list-check" style="color: var(--roxo-neon);"></i> Linhas de Dados Real-time</h3>
+                <div class="container-tabela">
+                    <table class="tabela-financas">
+                        <thead>
+                            <tr>
+                                <th>Descrição</th>
+                                <th>Mês</th>
+                                <th>Categoria</th>
+                                <th>Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpo-tabela"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // ==========================================================================
+        // INSIRA SUAS CHAVES DO SUPABASE NOS CAMPOS ABAIXO:
+        // ==========================================================================
+        const SUPABASE_URL = "https://egqdxfccvlnnoaqayfqy.supabase.co"; 
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVncWR4ZmNjdmxubm9hcWF5ZnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTMyNDYsImV4cCI6MjA5NDg2OTI0Nn0.4fuYP6mlIbGReeGmpWdcd19sxERognBtm2KpP9C0EII";
+
+        let supabaseClient = null;
+
+        const mesesDoAno = [
+            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+        ];
+        
+        let categoriasAtuais = ["Moradia", "Aluguel", "Conta de Água", "Internet", "Conta de Luz"];
+        let bancoTransacoes = []; 
+        let filtroAtivo = { tipo: "Geral", valor: "" };
+
+        // Inicialização assíncrona do sistema
+        window.addEventListener("DOMContentLoaded", async () => {
+            inicializarSupabase();
+            renderizarEstruturaMenus();
+            await buscarDadosSupabase();
+        });
+
+        function inicializarSupabase() {
+            if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+                alert("Por favor, preencha as variáveis SUPABASE_URL e SUPABASE_ANON_KEY no topo do <script>.");
+                return;
+            }
+            supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        function togglePasta(botao) {
+            const pastaMae = botao.parentElement;
+            pastaMae.classList.toggle("aberta");
+        }
+
+        function renderizarEstruturaMenus() {
+            const listaMeses = document.getElementById("lista-meses");
+            const listaCategorias = document.getElementById("lista-categorias");
+            const selMes = document.getElementById("sel-mes");
+            const selCategoria = document.getElementById("sel-categoria");
+
+            listaMeses.innerHTML = "";
+            listaCategorias.innerHTML = "";
+            selMes.innerHTML = "";
+            selCategoria.innerHTML = "";
+
+            mesesDoAno.forEach(mes => {
+                listaMeses.innerHTML += `<div class="item-subpasta" data-tipo="Mês" data-valor="${mes}" onclick="definirFiltro(this)">${mes} <i class="fa-regular fa-calendar-lines"></i></div>`;
+                selMes.innerHTML += `<option value="${mes}">${mes}</option>`;
+            });
+
+            categoriasAtuais.forEach(cat => {
+                listaCategorias.innerHTML += `<div class="item-subpasta" data-tipo="Categoria" data-valor="${cat}" onclick="definirFiltro(this)">${cat} <i class="fa-solid fa-tag"></i></div>`;
+                selCategoria.innerHTML += `<option value="${cat}">${cat}</option>`;
+            });
+
+            listaCategorias.innerHTML += `
+                <button class="add-categoria-btn" onclick="criarNovaCategoria()">
+                    <i class="fa-solid fa-plus"></i> Nova Categoria
+                </button>
+            `;
+        }
+
+        function criarNovaCategoria() {
+            const nomeNovaCat = prompt("Digite o identificador da nova categoria:");
+            if (nomeNovaCat && nomeNovaCat.trim() !== "") {
+                const formatado = nomeNovaCat.trim();
+                if(!categoriasAtuais.includes(formatado)){
+                    categoriasAtuais.push(formatado);
+                    renderizarEstruturaMenus();
+                } else {
+                    alert("Esta categoria já existe.");
+                }
+            }
+        }
+
+        function filtrarGeral() {
+            document.querySelectorAll(".item-subpasta").forEach(el => el.classList.remove("ativo"));
+            filtroAtivo = { tipo: "Geral", valor: "" };
+            document.getElementById("label-filtro").innerText = "Visão Geral";
+            atualizarPainelAnalitico();
+        }
+
+        function definirFiltro(elemento) {
+            document.querySelectorAll(".item-subpasta").forEach(el => el.classList.remove("ativo"));
+            elemento.classList.add("ativo");
+
+            const tipo = elemento.getAttribute("data-tipo");
+            const valor = elemento.getAttribute("data-valor");
+
+            filtroAtivo = { tipo: tipo, valor: valor };
+            document.getElementById("label-filtro").innerText = `${tipo}: ${valor}`;
+            
+            atualizarPainelAnalitico();
+        }
+
+        // PUXAR DADOS DO SUPABASE (SELECT)
+        async function buscarDadosSupabase() {
+            if (!supabaseClient) return;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('transacoes')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                bancoTransacoes = data || [];
+                
+                // Mapeia dinamicamente categorias inseridas no banco para o menu lateral
+                bancoTransacoes.forEach(t => {
+                    if(!categoriasAtuais.includes(t.categoria)) {
+                        categoriasAtuais.push(t.categoria);
+                    }
+                });
+                renderizarEstruturaMenus();
+                atualizarPainelAnalitico();
+
+            } catch (err) {
+                console.error("Erro ao puxar dados:", err.message);
+                alert("Erro ao buscar dados do Supabase. Verifique o console.");
+            }
+        }
+
+        // SALVAR DADOS NO SUPABASE (INSERT)
+        async function salvarTransacao(event) {
+            event.preventDefault();
+            if (!supabaseClient) return;
+
+            const btnSubmit = document.getElementById("btn-submit-form");
+            btnSubmit.innerText = "Registrando...";
+            btnSubmit.disabled = true;
+
+            const nome = document.getElementById("txt-nome").value;
+            const valor = parseFloat(document.getElementById("num-valor").value);
+            const tipo = document.getElementById("sel-tipo").value;
+            const mes = document.getElementById("sel-mes").value;
+            const categoria = document.getElementById("sel-categoria").value;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('transacoes')
+                    .insert([{ nome, valor, tipo, mes, categoria }])
+                    .select();
+
+                if (error) throw error;
+
+                // Adiciona o novo item retornado ao início da lista local para o fade-in funcionar imediatamente
+                if (data && data.length > 0) {
+                    bancoTransacoes.unshift(data[0]);
+                }
+
+                document.getElementById("form-transacao").reset();
+                atualizarPainelAnalitico();
+
+            } catch (err) {
+                console.error("Erro ao salvar:", err.message);
+                alert("Não foi possível salvar a transação no banco remoto.");
+            } finally {
+                btnSubmit.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Registrar no Supabase`;
+                btnSubmit.disabled = false;
+            }
+        }
+
+        function atualizarPainelAnalitico() {
+            const corpoTabela = document.getElementById("corpo-tabela");
+            corpoTabela.innerHTML = "";
+
+            let dadosFiltrados = bancoTransacoes.filter(item => {
+                if (filtroAtivo.tipo === "Mês") return item.mes === filtroAtivo.valor;
+                if (filtroAtivo.tipo === "Categoria") return item.categoria === filtroAtivo.valor;
+                return true;
+            });
+
+            let entradas = 0;
+            let saidas = 0;
+
+            dadosFiltrados.forEach(item => {
+                if (item.tipo === "Entrada") entradas += Number(item.valor);
+                else saidas += Number(item.valor);
+            });
+
+            let saldo = entradas - saidas;
+
+            document.getElementById("kpi-entradas").innerText = formatarMoeda(entradas);
+            document.getElementById("kpi-saidas").innerText = formatarMoeda(saidas);
+            
+            const kpiSaldo = document.getElementById("kpi-saldo");
+            kpiSaldo.innerText = formatarMoeda(saldo);
+            kpiSaldo.style.color = saldo >= 0 ? "var(--verde-esmeralda)" : "var(--vermelho-saida)";
+
+            let totalMovimentado = entradas + saidas;
+            let pctE = totalMovimentado > 0 ? Math.round((entradas / totalMovimentado) * 100) : 0;
+            let pctS = totalMovimentado > 0 ? Math.round((saidas / totalMovimentado) * 100) : 0;
+
+            document.getElementById("pct-entrada").innerText = `${pctE}%`;
+            document.getElementById("barra-entrada").style.width = `${pctE}%`;
+            document.getElementById("pct-saida").innerText = `${pctS}%`;
+            document.getElementById("barra-saida").style.width = `${pctS}%`;
+
+            if (dadosFiltrados.length === 0) {
+                corpoTabela.innerHTML = `<tr><td colspan="4" class="sem-dados">Nenhum dado real encontrado para este escopo.</td></tr>`;
+                return;
+            }
+
+            dadosFiltrados.forEach((item, index) => {
+                const tr = document.createElement("tr");
+                tr.classList.add("animacao-surgir");
+                tr.style.animationDelay = `${index * 0.03}s`; 
+
+                tr.innerHTML = `
+                    <td>${item.nome}</td>
+                    <td><span class="tag-categoria" style="border-color: rgba(157,78,221,0.2)">${item.mes}</span></td>
+                    <td><span class="tag-categoria">${item.categoria}</span></td>
+                    <td class="${item.tipo === 'Entrada' ? 'val-entrada' : 'val-saida'}">
+                        ${item.tipo === 'Entrada' ? '+ ' : '- '}${formatarMoeda(Number(item.valor))}
+                    </td>
+                `;
+                corpoTabela.appendChild(tr);
+            });
+        }
+
+        function formatarMoeda(valor) {
+            return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+    </script>
+</body>
+</html>
